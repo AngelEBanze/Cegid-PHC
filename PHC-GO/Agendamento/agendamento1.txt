@@ -1,0 +1,110 @@
+' ==================================================================
+'Mozaboot, Lda
+' Listagem de Fornecedores, Artigos e Serviços e Movimentos de Stock
+' E enviar o resultado em PDF por email
+' ==================================================================
+
+'Fornecedores
+
+Dim listaFornecedores As List(Of FlVO) = SDK.Query.getEntityData(Of FlVO)(New FilterItem(FL.inactivo, Comparison.Equal, "0"))
+Dim csvFornecedores As New List(Of String)()
+
+csvFornecedores.Add("Nº Fornecedor;Nome;Pais;Codigo Postal;Email;Website;Nº Conta;Morada;Local;Saldo;Plafond;Moeda;Vencimento;Fax;Telefone;Telemovel")
+
+For Each fornecedor As FlVO In listaFornecedores
+    csvFornecedores.Add(
+        fornecedor.no.ToString() + ";" +
+        fornecedor.nome.ToString() + ";" +
+        fornecedor.pais.ToString() + ";" +
+        fornecedor.codpost.ToString() + ";" +
+        fornecedor.email.ToString() + ";" +
+        fornecedor.url.ToString() + ";" +
+        fornecedor.ncont.ToString() + ";" +
+        fornecedor.morada.ToString() + ";" +
+        fornecedor.local.ToString() + ";" +
+        fornecedor.esaldo.ToString() + ";" +
+        fornecedor.eplafond.ToString() + ";" +
+        fornecedor.moeda.ToString() + ";" +
+        fornecedor.vencimento.ToString() + ";" +
+        fornecedor.fax.ToString() + ";" +
+        fornecedor.telefone.ToString() + ";" +
+        fornecedor.tlmvl.ToString()
+    )
+Next
+
+SDK.FileUtil.WriteLinesToCsv("Fornecedores.csv", csvFornecedores)
+
+'Artigos e Serviços
+
+Dim listaArtigos As List(Of StVO) = SDK.Query.getEntityData(Of StVO)(New FilterItem(ST.inactivo, Comparison.Equal, "0"))
+Dim csvArtigos As New List(Of String)()
+
+csvArtigos.Add("Referência;Designação;Familia;Descrição Familia;Stock;Unidade;Art. Composto?;Preço 1;Iva Incl.;Preço 2;Iva Incl.;Preço 3;Iva Incl.;Preço 4;Iva Incl.;Preço 5;Iva Incl.;Encomendas Clientes;Encomendas Fornecedor;Último Custo;Preço Custo;Preço Custo Ponderado")
+
+For Each artigo As STVO In listaArtigos
+    csvArtigos.Add(
+        artigo.ref.ToString() + ";" +
+        artigo.design.ToString() + ";" +
+        artigo.familia.ToString() + ";" +
+        artigo.faminome.ToString() + ";" +
+        artigo.stock.ToString() + ";" +
+        artigo.unidade.ToString() + ";" +
+		artigo.composto.ToString() + ";" +
+        artigo.epv1.ToString() + ";" +
+        artigo.iva1incl.ToString() + ";" +
+        artigo.epv2.ToString() + ";" +
+        artigo.iva2incl.ToString() + ";" +
+        artigo.epv3.ToString() + ";" +
+        artigo.iva3incl.ToString() + ";" +
+        artigo.epv4.ToString() + ";" +
+        artigo.iva4incl.ToString() + ";" +
+        artigo.epv5.ToString() + ";" +
+        artigo.iva5incl.ToString() + ";" +
+		artigo.qttcli.ToString() + ";" +
+		artigo.qttfor.ToString() + ";" +
+		artigo.epcult.ToString() + ";" +
+		artigo.epcusto.ToString() + ";" +
+		artigo.epcpond.ToString()
+    )
+Next
+
+SDK.FileUtil.WriteLinesToCsv("artigos.csv", csvArtigos)
+
+'Movimentos de Stock
+
+Dim listaMovimentos As List(Of SlVO) = SDK.Query.getEntityData(Of SlVO)
+Dim csvMovimentos As New List(Of String)()
+
+csvMovimentos.Add("Desc. Movimento;Nº Documento;Data Movimento;Referência Artigo;Designação;Quantidade;Armazém;Preço Uni.;Total;Cliente;Origem do Documento;Nº Empresa;Cod. Documento;Valor do IVA;País;Preço Custo Ponderado;Stock")
+
+For Each movimento As SLVO In listaMovimentos
+    csvMovimentos.Add(
+        movimento.cmdesc.ToString() + ";" +
+        movimento.adoc.ToString() + ";" +
+        movimento.datalc.ToString() + ";" +
+        movimento.ref.ToString() + ";" +
+        movimento.design.ToString() + ";" +
+        movimento.qtt.ToString() + ";" +
+		movimento.armazem.ToString() + ";" +
+        movimento.evu.ToString() + ";" +
+        movimento.ett.ToString() + ";" +
+        movimento.nome.ToString() + ";" +
+        movimento.origem.ToString() + ";" +
+        movimento.frcl.ToString() + ";" +
+        movimento.cm.ToString() + ";" +
+        movimento.evaliva.ToString() + ";" +
+        movimento.pais.ToString() + ";" +
+		movimento.epcpond.ToString() + ";" +
+		movimento.stock.ToString()
+    )
+Next
+
+SDK.FileUtil.WriteLinesToCsv("movimentos.csv", csvMovimentos)
+
+
+Dim AttachmentsList As New List(Of FileAttachment)()
+AttachmentsList.Add(SDK.FileUtil.getFile("Fornecedores.csv"))
+AttachmentsList.Add(SDK.FileUtil.getFile("artigos.csv"))
+AttachmentsList.Add(SDK.FileUtil.getFile("movimentos.csv"))
+
+SDK.Email.Send("abanze@mozaboot.co.mz", "suporte@mozaboot.co.mz", "Subject", "TEste de envio de fornecedores e artigos", True, AttachmentsList)

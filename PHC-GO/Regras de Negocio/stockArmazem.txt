@@ -1,0 +1,39 @@
+'Regra para actualizar o stock por armazem do artigo
+Dim query As New QueryVO()
+query.entityName = "st"
+
+query.SelectItems.Add("sa.sastamp")
+query.SelectItems.Add("st.ststamp")
+query.SelectItems.Add("st.ref")
+query.SelectItems.Add("sa.stock")
+query.SelectItems.Add("sz.no")
+query.SelectItems.Add("sa.armazem")
+
+query.joinEntities.Add(New JoinEntity("sa", joinsType.Inner, New FilterItem("st.ref", Comparison.Equal, "sa.ref")))
+query.joinEntities.Add(New JoinEntity("sz", joinsType.Inner, New FilterItem("sa.armazem", Comparison.Equal, "sz.no")))
+
+query.filterItems.Add(New FilterItem("st.stns", Comparison.Equal, 0 ))
+query.filterItems.Add(New FilterItem("st.inactivo", Comparison.Equal, 0))
+query.filterItems.Add(New FilterItem("st.ref", Comparison.Equal, "'" & MASTERVO.ref & "'"))
+
+query.orderByItems.add(New OrderByItem("sz.no", OrderTypes.ascending))
+
+Dim result As List(Of Object) = SDK.Query.GetEntityData(query)
+
+
+if result.Count > 0 Then
+
+	for each linha as Object in result
+		Dim qtt AS Decimal = linha.stock
+		Dim armazem AS String = linha.no
+
+		Select Case armazem
+			Case "1"
+				masterVO.u23084_stock2.ARMAZEM1 = qtt
+			Case "2"
+				masterVO.u23084_stock2.ARMAZEM2 = qtt
+			Case "3"
+				masterVO.u23084_stock2.ARMAZEM3 = qtt
+		end select
+	Next
+End If

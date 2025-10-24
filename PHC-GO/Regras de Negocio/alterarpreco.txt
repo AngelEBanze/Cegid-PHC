@@ -1,0 +1,11 @@
+'Regra de negocio que impede com que os utilizadores não administradores não possam facturar abaixo do preço definido na ficha d artigo
+dim itemPreco as Integer = SDK.Query.GetOneValue(of integer)("cl", "preco", Aggregate.None, New FilterItem("no", Comparison.Equal, itemVO.no))
+Dim itemPV As String = If(itemPreco = 2, "epv2", "epv1") 'Valida o preço de venda definido na ficha do cliente
+for each linha as FiVO in itemVO.fis
+    dim itemEpv as Decimal = SDK.Query.GetOneValue(Of decimal)("st", itemPV, Aggregate.None, New FilterItem("ref", Comparison.Equal, "'"+linha.ref + "'"))
+    if linha.epv < itemEpv then
+        If not SDK.User.getCurrentInfo.esa
+            listMsg.add (new MsgError("Só os administradores podem facturar abaixo do preço de venda"))
+        End if
+    End if
+Next

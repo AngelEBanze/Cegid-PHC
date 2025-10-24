@@ -1,0 +1,121 @@
+--Esta análise permite extrair as quantidades de artigos vendidas e respetivos valores em função do intervalo de datas definido com comparativo do ano anterior.
+Declare @name as Char(120)
+Declare @design as Char(120)
+Declare @vend as Char(80)
+Declare @fami as Char(120)
+Declare @inicialDate as Date
+Declare @finalDate as Date
+Declare @inicialAnterior as Date
+Declare @finalAnterior as Date
+Declare @zona as Varchar(120)
+Declare @marca as Varchar(120)
+Declare @modelo as Varchar(120)
+Set @inicialDate = '#1#'
+Set @finalDate = '#2#'
+Set @inicialAnterior = DATEADD(YEAR, -1, @inicialDate)
+Set @finalAnterior = DATEADD(YEAR, -1, @finalDate)
+Set @name= '#3#'
+Set @design= '#4#'
+Set @fami= '#5#'
+Set @vend= '#6#'
+Set @zona = '#7#'
+Set @modelo = '#8#'
+Set @marca = '#9#';
+
+WITH ano_actual AS (
+    SELECT 
+        cl.clstamp AS stamp2,
+        st.ststamp AS stamp,
+        CASE 
+            WHEN cl.estab > 0 THEN LTRIM(RTRIM(cl.nome)) + ' - ' + CONVERT(VARCHAR(10), cl.no) + ' - ' + CONVERT(VARCHAR(10), cl.estab)
+            ELSE cl.nome + ' - ' + CONVERT(VARCHAR(10), cl.no)
+        END AS nome,
+        cl.vendnm,
+        ISNULL(CASE WHEN fi.ref = '' THEN fi.oref ELSE fi.ref END, '') AS ref,
+        st.design,
+        st.familia,
+        fi.usr1 AS marca,
+        fi.usr2 AS modelo,
+        ft.tipo AS tipo_cliente,
+        ft.zona,
+        SUM(CASE WHEN td.tiposaft = 'NC' THEN -fi.qtt ELSE fi.qtt END) AS qtd,
+        SUM(CASE 
+            WHEN fi.ivaincl = '1' AND fi.iva <> 0 THEN fi.etiliquido / (1 + (fi.iva / 100))
+            ELSE fi.etiliquido
+        END) AS valor0
+    FROM fi (NOLOCK)
+    INNER JOIN ft (NOLOCK) ON ft.ftstamp = fi.ftstamp
+    INNER JOIN td (NOLOCK) ON td.ndoc = ft.ndoc 
+        AND (td.tiposaft IN ('VD','FT','FS','FR') OR (td.tiposaft = 'NC' AND td.regrd = 0)) 
+        AND td.excluianalises = 0
+    INNER JOIN cl (NOLOCK) ON cl.no = ft.no AND cl.estab = ft.estab
+    LEFT JOIN st (NOLOCK) ON st.ref = CASE WHEN fi.ref = '' THEN fi.oref ELSE fi.ref END
+    WHERE 
+        ft.anulada = '0' AND ft.fno > 0 
+        AND st.stns = 0 AND st.ststamp <> ''
+        AND ft.fdata BETWEEN @inicialDate AND @finalDate
+        AND ('#3#' = 'Todos os Clientes' OR cl.nome = @name)
+        AND ('#4#' = 'Todos os Artigos' OR st.design = @design)
+        AND ('#5#' = 'Todas as Familias' OR st.familia = @fami)
+        AND ('#6#' = 'Todos os Vendedores' OR cl.vendnm = @vend)
+        AND ('#7#' = 'Todas as Zonas' OR ft.zona = @zona)
+        AND ('#8#' = 'Todos os Modelos' OR fi.usr2 = @modelo)
+        AND ('#9#' = 'Todas as Marcas' OR fi.usr1 = @marca)
+    GROUP BY cl.clstamp, st.ststamp, cl.nome, cl.no, cl.estab, cl.vendnm, fi.ref, fi.oref,
+             st.design, st.familia, fi.usr1, fi.usr2, ft.tipo, ft.zona
+),
+
+-- Subquery: Ano anterior
+ano_anterior AS (
+    SELECT 
+        cl.clstamp AS stamp2,
+        st.ststamp AS stamp,
+        ISNULL(CASE WHEN fi.ref = '' THEN fi.oref ELSE fi.ref END, '') AS ref,
+        SUM(CASE WHEN td.tiposaft = 'NC' THEN -fi.qtt ELSE fi.qtt END) AS qtd2,
+        SUM(CASE 
+            WHEN fi.ivaincl = '1' AND fi.iva <> 0 THEN fi.etiliquido / (1 + (fi.iva / 100))
+            ELSE fi.etiliquido
+        END) AS valor2
+    FROM fi (NOLOCK)
+    INNER JOIN ft (NOLOCK) ON ft.ftstamp = fi.ftstamp
+    INNER JOIN td (NOLOCK) ON td.ndoc = ft.ndoc 
+        AND (td.tiposaft IN ('VD','FT','FS','FR') OR (td.tiposaft = 'NC' AND td.regrd = 0)) 
+        AND td.excluianalises = 0
+    INNER JOIN cl (NOLOCK) ON cl.no = ft.no AND cl.estab = ft.estab
+    LEFT JOIN st (NOLOCK) ON st.ref = CASE WHEN fi.ref = '' THEN fi.oref ELSE fi.ref END
+    WHERE 
+        ft.anulada = '0' AND ft.fno > 0 
+        AND st.stns = 0 AND st.ststamp <> ''
+        AND ft.fdata BETWEEN @inicialAnterior AND @finalAnterior
+        AND ('#3#' = 'Todos os Clientes' OR cl.nome = @name)
+        AND ('#4#' = 'Todos os Artigos' OR st.design = @design)
+        AND ('#5#' = 'Todas as Familias' OR st.familia = @fami)
+        AND ('#6#' = 'Todos os Vendedores' OR cl.vendnm = @vend)
+        AND ('#7#' = 'Todas as Zonas' OR ft.zona = @zona)
+        AND ('#8#' = 'Todos os Modelos' OR fi.usr2 = @modelo)
+        AND ('#9#' = 'Todas as Marcas' OR fi.usr1 = @marca)
+    GROUP BY cl.clstamp, st.ststamp, fi.ref, fi.oref
+)
+
+-- Combinação dos dois anos
+SELECT 
+    COALESCE(a.stamp2, b.stamp2) AS stamp2,
+    COALESCE(a.stamp, b.stamp) AS stamp,
+    COALESCE(a.nome, '') AS nome,
+    COALESCE(a.tipo_cliente, '') AS tipo_cliente,
+    COALESCE(a.zona, '') AS zona,
+    COALESCE(a.vendnm, '') AS vendnm,
+    COALESCE(a.ref, b.ref) AS ref,
+    COALESCE(a.design, '') AS design,
+    COALESCE(a.marca, '') AS marca,
+    COALESCE(a.modelo, '') AS modelo,
+    COALESCE(a.familia, '') AS fami,
+    ISNULL(a.qtd, 0) AS qtd,
+    ISNULL(b.qtd2, 0) AS qtd2,
+    ISNULL(a.valor0, 0) AS valor0,
+    ISNULL(b.valor2, 0) AS valor2
+FROM ano_actual a
+FULL OUTER JOIN ano_anterior b
+    ON a.stamp2 = b.stamp2 AND a.stamp = b.stamp AND a.ref = b.ref
+WHERE ISNULL(a.valor0, 0) <> 0 OR ISNULL(b.valor2, 0) <> 0
+ORDER BY nome;
