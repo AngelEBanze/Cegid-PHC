@@ -1,0 +1,47 @@
+dim msel as System.string = ""
+dim consultor as System.string = Phcvars.var1
+dim dataIni as Date = Phcvars.var2
+dim dataFim as Date = Phcvars.var3
+msel = "WITH Dados AS ("
+msel = msel + "SELECT ng.ngstamp as stamp, "
+msel = msel + "ng.vendedor, "
+msel = msel + "CASE WHEN ng.cliente = '' THEN ng.contacto ELSE ng.cliente END AS cliente_final, "
+msel = msel + "ng.resumo AS Negocio, "
+msel = msel + "CASE WHEN ng.encerrado = 1 THEN "
+msel = msel + "CASE WHEN ng.ganho = 1 THEN 'Ganho' ELSE 'Perdido' END "
+msel = msel + "ELSE 'Em Andamento' END AS Status, "
+msel = msel + "ISNULL(FORMAT(vi.data, 'dd-MM-yyyy') + ' - ' + CAST(vi.rel AS NVARCHAR(MAX)), 'Sem interações') AS [Interacoes], "
+msel = msel + "ROW_NUMBER() OVER (PARTITION BY ng.vendedor ORDER BY ng.vendedor) AS rn_vendedor, "
+msel = msel + "ROW_NUMBER() OVER (PARTITION BY ng.vendedor, CASE WHEN ng.cliente = '' THEN ng.contacto ELSE ng.cliente END ORDER BY ng.ngstamp ) AS rn_cliente, "
+msel = msel + "ROW_NUMBER() OVER (PARTITION BY ng.vendedor, CASE WHEN ng.cliente = '' THEN ng.contacto ELSE ng.cliente END, ng.resumo ORDER BY vi.data ) AS rn_negocio "
+msel = msel + "FROM ng WITH (NOLOCK) "
+msel = msel + "LEFT JOIN vi WITH (NOLOCK) ON ng.ngstamp = vi.ngstamp "
+if dataIni <> DateTime.MinValue AndAlso dataFim <> DateTime.MinValue Then
+  msel = msel & " where ng.dataaber BETWEEN '" & dataIni.ToString("yyyy-MM-dd") & "' AND '" & dataFim.ToString("yyyy-MM-dd") & "'"
+end if 
+msel = msel + ") "
+msel = msel + "SELECT stamp, "
+msel = msel + "CASE WHEN rn_vendedor = 1 THEN vendedor ELSE '' END AS Consultor, "
+msel = msel + "CASE WHEN rn_cliente = 1 THEN cliente_final ELSE '' END AS Cliente, "
+msel = msel + "CASE WHEN rn_negocio = 1 THEN Negocio ELSE '' END AS Negocio, "
+msel = msel + "Status, "
+msel = msel + "Interacoes AS [Interações com cliente]"
+msel = msel + "FROM Dados "
+dim filtro as System.string = " where 1 = 1"
+if consultor.ToString().ToUpper() <> "TODOS OS CONSULTORES" then
+  filtro = filtro & " and vendedor = '" & consultor & "'"
+end if
+msel = msel & filtro
+msel = msel + " ORDER BY vendedor, cliente_final, Negocio, Interacoes; "
+System.Diagnostics.Trace.WriteLine("Consulta SQL Gerada: " & msel)
+dim ds as system.data.datatable
+ds = webcontrollib.cdata.getdatatable(msel)
+if ds IsNot nothing AndAlso ds.Columns.Count > 0 then
+  for each dr as system.data.datarow in ds.rows
+  next
+  ds.AcceptChanges()
+  Dim view As DataView = New DataView(ds)
+  ds = view.ToTable()
+  webcontrollib.xcutil.AdicionaTotaisDataTable(ds)
+end if
+return ds
